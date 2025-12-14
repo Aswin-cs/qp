@@ -1,0 +1,316 @@
+/* Base container - keeping existing dark theme for selection */
+.container {
+    min-height: 100vh;
+    padding: 2rem;
+    background-color: #0f172a;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: 'Inter', sans-serif;
+}
+
+.title {
+    font-size: 2rem;
+    font-weight: 800;
+    margin-bottom: 2rem;
+    background: linear-gradient(to right, #818cf8, #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    /* Standard property for compatibility */
+}
+
+.grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+    justify-content: center;
+    max-width: 1000px;
+    width: 100%;
+    margin-bottom: 3rem;
+}
+
+.markCard {
+    background: #1e293b;
+    border-radius: 16px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 2px solid #334155;
+    transition: all 0.3s ease;
+    width: 200px;
+}
+
+.markCard:hover {
+    border-color: #818cf8;
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+}
+
+.markNumber {
+    font-size: 3.5rem;
+    font-weight: 900;
+    margin-bottom: 1rem;
+    color: #fff;
+    border: 3px solid #fff;
+    padding: 0.5rem 1rem;
+    line-height: 1;
+}
+
+.inputLabel {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-align: center;
+}
+
+.countInput {
+    width: 100%;
+    padding: 0.8rem;
+    background: #0f172a;
+    border: 2px solid #475569;
+    color: #fff;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 1.2rem;
+    font-weight: bold;
+}
+
+.countInput:focus {
+    outline: none;
+    border-color: #818cf8;
+}
+
+.printButton {
+    padding: 1rem 4rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-top: 2rem;
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+    border: none;
+    color: white;
+    border-radius: 12px;
+}
+
+.printButton:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+}
+
+/* ========================================= */
+/* FORMAL QP PAPER STYLES (Print Preview)    */
+/* ========================================= */
+
+.paperPreview {
+    width: 100%;
+    /* A4 Width approx */
+    max-width: 210mm;
+    background: #fff;
+    color: #000;
+    padding: 10mm;
+    /* A4 margins */
+    margin-top: 2rem;
+    /* Box shadow for screen view */
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+    font-family: 'Times New Roman', Times, serif;
+    box-sizing: border-box;
+}
+
+/* Helper to hide UI elements in print */
+.actionsBar {
+    width: 100%;
+    max-width: 210mm;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.backButton {
+    color: #94a3b8;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    font-size: 1rem;
+}
+
+/* -- QP HEADER SECTION -- */
+.qpHeader {
+    width: 100%;
+    border-bottom: 1px solid #000;
+    margin-bottom: 5px;
+}
+
+.topRow {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.institutionBox {
+    text-align: center;
+    border: 1px solid #000;
+    padding: 5px;
+    margin-bottom: 0;
+}
+
+.instName {
+    font-size: 1.1rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+.instSub {
+    font-size: 0.8rem;
+    margin: 2px 0;
+}
+
+.examName {
+    font-weight: bold;
+    margin: 5px 0;
+    font-size: 1rem;
+}
+
+.courseRow {
+    border: 1px solid #000;
+    border-top: none;
+    /* Connect to box above if desired, or keep separate */
+    text-align: center;
+    padding: 5px;
+    font-weight: bold;
+    background: #eee;
+    /* Slight gray on screen, white on print usually */
+}
+
+.infoRow {
+    display: flex;
+    justify-content: space-between;
+    border: 1px solid #000;
+    border-top: none;
+    padding: 5px 10px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+/* -- PART / SECTION HEADERS -- */
+.sectionContainer {
+    margin-bottom: 0;
+    border: 1px solid #000;
+    border-top: none;
+    /* Collapse borders */
+}
+
+/* First section should have top border if following header info */
+.sectionContainer:first-of-type {
+    border-top: 1px solid #000;
+}
+
+.partHeader {
+    text-align: center;
+    border-bottom: 1px solid #000;
+    padding: 5px;
+    background: #f9f9f9;
+}
+
+.partTitle {
+    font-weight: bold;
+    text-transform: uppercase;
+    display: block;
+}
+
+.partInstruction {
+    font-style: italic;
+    font-size: 0.9rem;
+}
+
+/* -- QUESTIONS TABLE -- */
+.qTable {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.qTable td {
+    padding: 8px;
+    vertical-align: top;
+    border-bottom: 1px solid #000;
+    /* Row lines */
+}
+
+/* Remove bottom border from last row to fit container */
+.qTable tr:last-child td {
+    border-bottom: none;
+}
+
+.colQNo {
+    width: 50px;
+    text-align: center;
+    border-right: 1px solid #000;
+    font-weight: bold;
+}
+
+.colContent {
+    /* Takes remaining space */
+    border-right: 1px solid #000;
+    text-align: left;
+    padding-left: 15px;
+}
+
+.colMarks {
+    width: 60px;
+    text-align: center;
+    font-weight: bold;
+}
+
+/* Print Media Query */
+@media print {
+    body {
+        background: #fff;
+        color: #000;
+    }
+
+    .container {
+        padding: 0;
+        margin: 0;
+        background: #fff;
+        display: block;
+        /* Reset flex */
+    }
+
+    .grid,
+    .title,
+    .printButton,
+    .actionsBar,
+    .inputLabel,
+    .markCard {
+        display: none !important;
+    }
+
+    .paperPreview {
+        box-shadow: none;
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        max-width: 100%;
+        border: none;
+    }
+
+    /* Ensure borders print */
+    .institutionBox,
+    .courseRow,
+    .infoRow,
+    .sectionContainer,
+    .qTable td,
+    .qpHeader {
+        border-color: #000 !important;
+        -webkit-print-color-adjust: exact;
+    }
+}
