@@ -4,11 +4,11 @@ import styles from "./print.module.css";
 
 export default function PrintPage() {
     const [availableMarks, setAvailableMarks] = useState([]);
-    const [meta, setMeta] = useState({}); // Stores total counts per mark
+    const [meta, setMeta] = useState({});
     const [counts, setCounts] = useState({});
-    const [paper, setPaper] = useState(null);
+    const [config, setConfig] = useState({});
+    const [generatedPapers, setGeneratedPapers] = useState(null); // Array of papers
     const [loading, setLoading] = useState(false);
-    const [totalMarks, setTotalMarks] = useState(0);
 
     useEffect(() => {
         fetchMarks();
@@ -17,12 +17,8 @@ export default function PrintPage() {
     const fetchMarks = async () => {
         try {
             const res = await fetch("/api/print");
-
             const contentType = res.headers.get("content-type");
-            if (!contentType || !contentType.includes("application/json")) {
-                console.error("Received non-JSON response:", await res.text());
-                return;
-            }
+            if (!contentType || !contentType.includes("application/json")) return;
 
             const data = await res.json();
             if (res.ok) {
@@ -30,10 +26,13 @@ export default function PrintPage() {
                 setMeta(data.meta || {});
 
                 const initialCounts = {};
-                data.marks.forEach(m => initialCounts[m] = 0);
+                const initialConfig = {};
+                data.marks.forEach(m => {
+                    initialCounts[m] = 0;
+                    initialConfig[m] = 'none';
+                });
                 setCounts(initialCounts);
-            } else {
-                console.error("API returned an error:", data.error || "Unknown error");
+                setConfig(initialConfig);
             }
         } catch (error) {
             console.error("Failed to fetch marks", error);
@@ -42,21 +41,16 @@ export default function PrintPage() {
 
     const handleCountChange = (mark, value) => {
         const val = parseInt(value) || 0;
-        // Optional: Limit to total available in DB
-        const maxAvailable = meta[mark] || 999;
+        setCounts(prev => ({ ...prev, [mark]: val >= 0 ? val : 0 }));
+    };
 
-        // Allow user to type, but maybe warn or clamp? 
-        // The user's request implies they might select 8 when DB has 8.
-        // Let's just store the value. Validation happening in backend or implied.
-        setCounts(prev => ({
-            ...prev,
-            [mark]: val >= 0 ? val : 0
-        }));
+    const handleConfigChange = (mark, value) => {
+        setConfig(prev => ({ ...prev, [mark]: value }));
     };
 
     const handleGenerate = async () => {
         setLoading(true);
-        setPaper(null);
+        setGeneratedPapers(null);
 
         const requests = Object.entries(counts).map(([mark, count]) => ({
             mark: parseInt(mark),
@@ -70,32 +64,26 @@ export default function PrintPage() {
         }
 
         try {
+            // Hardcoded variations = 2 as per user request
             const res = await fetch("/api/print", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ requests })
+                body: JSON.stringify({ requests, variations: 2 })
             });
 
             const data = await res.json();
-            if (res.ok) {
-                setPaper(data.paper);
 
-                // Calculate total marks logic
-                // If hasOrOption is true, we display (N-1) questions effectively for scoring?
-                // Wait, "separate 7 questions and that any 1 question with 'or'".
-                // This implies the student answers 7 questions total?
-                // Usually: Q1-Q6 (compulsory) + Q7 (Choice A or B). Total answers = 7.
-                // So marks = 7 * markValue.
-
-                let total = 0;
-                data.paper.forEach(p => {
-                    const visibleCount = p.hasOrOption ? p.questions.length - 1 : p.questions.length;
-                    total += (p.mark * visibleCount);
+            if (res.ok && data.papers) {
+                // Process each paper
+                const processed = data.papers.map(paper => {
+                    return paper.map(section => ({
+                        ...section,
+                        mode: config[section.mark] || 'none'
+                    }));
                 });
-                setTotalMarks(total);
-
+                setGeneratedPapers(processed);
             } else {
-                alert("Error: " + data.error);
+                alert("Error: " + (data.error || "Unknown error"));
             }
         } catch (error) {
             console.error("Error generating paper", error);
@@ -106,65 +94,118 @@ export default function PrintPage() {
     };
 
     const getPartLabel = (index) => String.fromCharCode(65 + index);
-    let qCounter = 1;
 
-    // Render logic for question rows
-    const renderQuestions = (section) => {
-        const { questions, mark, hasOrOption } = section;
-        const rows = [];
+    // Render function for a single paper
+    const renderPaper = (paper, paperIndex) => {
+        let qCounter = 1;
 
-        // If hasOrOption is true, we treat the LAST TWO items as an OR pair.
-        // Example: 8 questions. hasOrOption=true.
-        // Indices 0 to 5 (6 items) are distinct.
-        // Index 6 and 7 are the Pair.
+        // Calculate totals for this paper
+        let currentTotalMarks = 0;
+        paper.forEach(p => {
+            const { questions, mark, mode } = p;
+            const count = questions.length;
+            if (mode === 'all_or') {
+                currentTotalMarks += (Math.ceil(count / 2) * mark);
+            } else if (mode === 'last_or') {
+                if (count >= 2) currentTotalMarks += ((count - 1) * mark);
+                else currentTotalMarks += (count * mark);
+            } else {
+                currentTotalMarks += (count * mark);
+            }
+        });
 
-        const limit = hasOrOption ? questions.length - 2 : questions.length;
 
-        // 1. Render normal questions
-        for (let i = 0; i < limit; i++) {
-            rows.push(
-                <tr key={`q-${i}`}>
-                    <td className={styles.colQNo}>{qCounter++}</td>
-                    <td className={styles.colContent}>{questions[i]}</td>
-                    <td className={styles.colMarks}>{mark}</td>
-                </tr>
-            );
-        }
+        const renderQuestions = (section) => {
+            const { questions, mark, mode } = section;
+            const rows = [];
 
-        // 2. Render OR pair if applicable
-        if (hasOrOption && questions.length >= 2) {
-            const qA = questions[questions.length - 2];
-            const qB = questions[questions.length - 1];
-            const currentNum = qCounter++; // One number for the pair? 
-            // Usually: 
-            // 7) Question A
-            //      OR
-            //    Question B
-
-            rows.push(
-                <tr key={`q-or-pair`}>
-                    <td className={styles.colQNo}>{currentNum}</td>
-                    <td className={styles.colContent}>
-                        <div>{qA}</div>
-                        <div style={{ textAlign: 'center', fontWeight: 'bold', margin: '10px 0' }}>OR</div>
-                        <div>{qB}</div>
+            const renderRow = (qNum, text, m, isOrBefore = false) => (
+                <tr key={`q-${qNum}`}>
+                    <td className={styles.colQNo}>
+                        {isOrBefore && (
+                            <div style={{ textAlign: 'center', fontWeight: 'bold', marginBottom: '5px' }}>OR</div>
+                        )}
+                        {qNum}
                     </td>
-                    <td className={styles.colMarks}>{mark}</td>
+                    <td className={styles.colContent}>{text}</td>
+                    <td className={styles.colMarks}>{m}</td>
                 </tr>
             );
-        }
-        // Handle the edge case where only 1 remaining question meant to be OR? 
-        // API ensures hasOrOption is only true if total > 1. 
 
-        return rows;
+            if (mode === 'all_or') {
+                for (let i = 0; i < questions.length; i++) {
+                    const isOr = (i % 2 !== 0);
+                    rows.push(renderRow(qCounter++, questions[i], mark, isOr));
+                }
+            } else if (mode === 'last_or') {
+                const lastIndex = questions.length - 1;
+                for (let i = 0; i < questions.length; i++) {
+                    const isOr = (i === lastIndex && i > 0);
+                    rows.push(renderRow(qCounter++, questions[i], mark, isOr));
+                }
+            } else {
+                for (let i = 0; i < questions.length; i++) {
+                    rows.push(renderRow(qCounter++, questions[i], mark, false));
+                }
+            }
+            return rows;
+        };
+
+        return (
+            <div className={styles.paperPreview} key={paperIndex}>
+                {/* Only show header actions on the FIRST paper if on screen, 
+                 but actually we put actions outside. 
+                 Inside here, it's just the paper content. 
+             */}
+
+                <div className={styles.qpHeader}>
+                    <div className={styles.topRow}>
+                        <span>QP CODE: BT0325MATCRMN-{paperIndex + 1}</span>
+                        <span>Set: {paperIndex === 0 ? 'A' : 'B'}</span>
+                    </div>
+
+                    <div className={styles.institutionBox}>
+                        <h2 className={styles.instName}>NEHRU COLLEGE OF ENGINEERING AND RESEARCH CENTRE</h2>
+                        <p className={styles.instSub}>(AN AUTONOMOUS INSTITUTION)</p>
+                        <p className={styles.examName}>BTech Degree S3 (Regular) Examination October 2025</p>
+                    </div>
+
+                    <div className={styles.courseRow}>
+                        Course Name : GENERATED QUESTION PAPER (SET {paperIndex + 1})
+                    </div>
+
+                    <div className={styles.infoRow}>
+                        <span>Max. Marks: {currentTotalMarks}</span>
+                        <span>Duration: 3 Hrs</span>
+                    </div>
+                </div>
+
+                {paper.map((section, idx) => (
+                    <div key={idx} className={styles.sectionContainer}>
+                        <div className={styles.partHeader}>
+                            <span className={styles.partTitle}>PART {getPartLabel(idx)}</span>
+                            <span className={styles.partInstruction}>
+                                Answer all questions. Each question carries {section.mark} marks.
+                            </span>
+                        </div>
+
+                        <table className={styles.qTable}>
+                            <tbody>
+                                {renderQuestions(section)}
+                            </tbody>
+                        </table>
+                    </div>
+                ))}
+            </div>
+        );
     };
 
     return (
         <div className={styles.container}>
-            {paper ? (
-                <div className={styles.paperPreview}>
-                    <div className={styles.actionsBar}>
-                        <button className={styles.backButton} onClick={() => setPaper(null)}>
+            {generatedPapers ? (
+                <>
+                    <div className={styles.actionsBar} style={{ maxWidth: '210mm' }}>
+                        <button className={styles.backButton} onClick={() => setGeneratedPapers(null)}>
                             &larr; Back to Selection
                         </button>
                         <button
@@ -172,50 +213,13 @@ export default function PrintPage() {
                             style={{ marginTop: 0, fontSize: '1rem', padding: '10px 20px' }}
                             onClick={() => window.print()}
                         >
-                            Print / PDF
+                            Print / PDF (All Sets)
                         </button>
                     </div>
 
-                    <div className={styles.qpHeader}>
-                        <div className={styles.topRow}>
-                            <span>QP CODE: BT0325MATCRMN</span>
-                            <span>Total Pages: 02</span>
-                        </div>
-
-                        <div className={styles.institutionBox}>
-                            <h2 className={styles.instName}>NEHRU COLLEGE OF ENGINEERING AND RESEARCH CENTRE</h2>
-                            <p className={styles.instSub}>(AN AUTONOMOUS INSTITUTION)</p>
-                            <p className={styles.examName}>BTech Degree S3 (Regular) Examination October 2025</p>
-                        </div>
-
-                        <div className={styles.courseRow}>
-                            Course Name : GENERATED QUESTION PAPER
-                        </div>
-
-                        <div className={styles.infoRow}>
-                            <span>Max. Marks: {totalMarks}</span>
-                            <span>Duration: 3 Hrs</span>
-                        </div>
-                    </div>
-
-                    {paper.map((section, idx) => (
-                        <div key={idx} className={styles.sectionContainer}>
-                            <div className={styles.partHeader}>
-                                <span className={styles.partTitle}>PART {getPartLabel(idx)}</span>
-                                <span className={styles.partInstruction}>
-                                    Answer all questions. Each question carries {section.mark} marks.
-                                </span>
-                            </div>
-
-                            <table className={styles.qTable}>
-                                <tbody>
-                                    {renderQuestions(section)}
-                                </tbody>
-                            </table>
-                        </div>
-                    ))}
-
-                </div>
+                    {/* Iterate and Render All Papers */}
+                    {generatedPapers.map((p, i) => renderPaper(p, i))}
+                </>
             ) : (
                 <>
                     <h1 className={styles.title}>Generate Question Paper</h1>
@@ -225,9 +229,7 @@ export default function PrintPage() {
                             <div key={mark} className={styles.markCard}>
                                 <div className={styles.markNumber}>{mark}</div>
                                 <div className={styles.inputLabel}>
-                                    Avail: {meta[mark] || 0} {/* Helpful hint for User */}
-                                    <br />
-                                    Questions
+                                    Avail: {meta[mark] || 0}
                                 </div>
                                 <input
                                     type="number"
@@ -238,6 +240,17 @@ export default function PrintPage() {
                                     placeholder="0"
                                     onChange={(e) => handleCountChange(mark, e.target.value)}
                                 />
+
+                                <select
+                                    className={styles.countInput}
+                                    style={{ marginTop: '10px', fontSize: '0.9rem', padding: '5px' }}
+                                    value={config[mark] || 'none'}
+                                    onChange={(e) => handleConfigChange(mark, e.target.value)}
+                                >
+                                    <option value="none">Normal (Compulsory)</option>
+                                    <option value="last_or">Last Pair as OR</option>
+                                    <option value="all_or">All as OR Pairs</option>
+                                </select>
                             </div>
                         ))}
                     </div>
@@ -247,7 +260,7 @@ export default function PrintPage() {
                         onClick={handleGenerate}
                         disabled={loading}
                     >
-                        {loading ? "Generating..." : "Generate Paper"}
+                        {loading ? "Generating..." : "Generate 2 Sets"}
                     </button>
                 </>
             )}
